@@ -46,8 +46,8 @@
       - -i
       - "{{ lookup('ansible.builtin.env', 'HOME') }}/.ssh/devops_vm"
       - -p
-      - "{{ ansible_port | string }}"
-      - "devops@{{ ansible_host }}"
+      - "{{ hostvars[inventory_hostname].ansible_port | string }}"
+      - "devops@{{ hostvars[inventory_hostname].ansible_host }}"
       - sudo -n true
   delegate_to: localhost
   become: false
