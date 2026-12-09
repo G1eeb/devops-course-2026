@@ -1,0 +1,10 @@
+---
+collections:
+  - name: https://github.com/ansible-collections/ansible.posix/releases/download/1.6.2/ansible-posix-1.6.2.tar.gz
+    type: file
+  - name: https://github.com/ansible-collections/community.docker/releases/download/4.5.0/community-docker-4.5.0.tar.gz
+    type: file
+  - name: https://github.com/ansible-collections/community.general/releases/download/9.5.0/community-general-9.5.0.tar.gz
+    type: file
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering_v1/releases/download/1.0.0/community-library_inventory_filtering_v1-1.0.0.tar.gz
+    type: file
