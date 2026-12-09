@@ -84,6 +84,7 @@
     -out /etc/ssl/certs/devops.crt \
     -subj "/CN=devops.local" \
     -addext "subjectAltName=DNS:devops.local"
+  ```
 
 ## 9. Контейнеризация
 - Способ установки Docker Engine: официальный APT-репозиторий Docker (пакеты `docker-ce`, `docker-ce-cli`, `containerd.io`, `docker-buildx-plugin`, `docker-compose-plugin`).
@@ -98,3 +99,41 @@
   - Порт `5432` (сервис `db`) во внешнюю сеть не публикуется; СУБД доступна только внутри изолированной bridge-сети `app_backend`.
 - Именованные тома: `app_db_data` смонтирован в каталог контейнера `/var/lib/postgresql/data` для обеспечения персистентности данных СУБД при перезапуске контейнеров.
 - Конфигурация обратного прокси-сервера: Nginx настроен на перенаправление запросов с префикса `/app/` на upstream `http://127.0.0.1:5000/` с передачей исходных заголовков `Host`, `X-Real-IP`, `X-Forwarded-For`, `X-Forwarded-Proto`.
+
+## 10. Ansible
+
+ПР № 11 выполняется на `devops-vm` (Ubuntu Server 24.04 amd64) после восстановления
+снимка `01-clean-install`. Управляющий узел — Ubuntu в WSL. Репозиторий
+`~/devops-course-2026` расположен в файловой системе WSL. Проект Ansible находится
+в каталоге `ansible/`. В этой конфигурации SSH слушает TCP/22 на Host-only адресе
+`192.168.56.104`, Nginx принимает HTTP на TCP/80.
+
+- `inventory/bootstrap.ini` — первичный парольный вход от `student` и повышение прав через sudo.
+- `inventory/prod.ini` — последующие запуски от `devops` по ключу из домашнего каталога WSL.
+  Учётная запись использует неинтерактивный sudo.
+- `base` устанавливает зависимости и Docker Engine из официального APT-репозитория.
+- `ssh` создаёт `devops`, устанавливает открытый ключ, проверяет доступ с sudo, применяет настройки
+  sshd и настраивает UFW.
+- `nginx` отключает сайт по умолчанию и направляет запросы на `127.0.0.1:5000`.
+- `app` загружает версию из GHCR и запускает контейнер `devops-ci-app`, привязанный к
+  `127.0.0.1:5000` VM. Контейнер слушает порт `5000`.
+
+Образ задаётся в `ansible/group_vars/all.yml` как `ghcr.io/g1eeb/devops-ci-app:a8da9c11ca99ac3e6e05ac25dabafdec479d7408`.
+Проверка напрямую с VM — `http://127.0.0.1:5000/health`, через Nginx с WSL —
+`http://192.168.56.104/health`. Ожидается HTTP 200 и поле JSON `status: ok`.
+
+Установите зависимости на управляющем узле и проверьте SSH-ключ хоста по консоли VM.
+Выполняйте команды в каталоге `ansible/`.
+
+```bash
+cd ~/devops-course-2026/ansible
+ansible-galaxy collection install -r requirements.yml
+ansible-playbook -i inventory/bootstrap.ini site.yml --ask-pass --ask-become-pass
+ansible-playbook site.yml
+ansible-playbook verify.yml
+curl --fail http://192.168.56.104/health
+```
+
+Повторный `site.yml` сразу после успешной настройки даёт `changed=0`.
+Аудит `verify.yml` проверяет эффективную конфигурацию SSH, состояние контейнера
+и HTTP-ответ приложения, сохраняя состояние VM.
